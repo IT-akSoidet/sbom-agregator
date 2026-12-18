@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sbom-builder.invalid/schema/v1/ledger-entry.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "previous_sha256": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      ]
+    },
+    "record_type": {
+      "type": "string",
+      "enum": [
+        "component",
+        "artifact",
+        "evidence",
+        "assertion",
+        "relationship",
+        "diagnostic",
+        "coverage",
+        "command"
+      ]
+    },
+    "record": {
+      "type": "object"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "context_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "schema_version",
+    "sequence",
+    "previous_sha256",
+    "record_type",
+    "record",
+    "sha256",
+    "run_id",
+    "context_sha256"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "component"
+          }
+        },
+        "required": [
+          "record_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "record": {
+            "$ref": "https://sbom-builder.invalid/schema/v1/model.schema.json#/$defs/Component"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "artifact"
+          }
+        },
+        "required": [
+          "record_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "record": {
+            "$ref": "https://sbom-builder.invalid/schema/v1/model.schema.json#/$defs/Artifact"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "evidence"
+          }
+        },
+        "required": [
+          "record_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "record": {
+            "$ref": "https://sbom-builder.invalid/schema/v1/model.schema.json#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "assertion"
+          }
+        },
+        "required": [
+          "record_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "record": {
+            "$ref": "https://sbom-builder.invalid/schema/v1/model.schema.json#/$defs/Assertion"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "relationship"
+          }
+        },
+        "required": [
+          "record_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "record": {
+            "$ref": "https://sbom-builder.invalid/schema/v1/model.schema.json#/$defs/Relationship"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "diagnostic"
+          }
+        },
+        "required": [
+          "record_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "record": {
+            "$ref": "https://sbom-builder.invalid/schema/v1/model.schema.json#/$defs/Diagnostic"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "coverage"
+          }
+        },
+        "required": [
+          "record_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "record": {
+            "$ref": "https://sbom-builder.invalid/schema/v1/model.schema.json#/$defs/Coverage"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "record_type": {
+            "const": "command"
+          }
+        },
+        "required": [
+          "record_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "record": {
+            "$ref": "https://sbom-builder.invalid/schema/v1/model.schema.json#/$defs/CommandExecution"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sbom-builder.invalid/import/v1/observer-observations.schema.json",
+  "title": "Observer path-collection snapshot (not a process event stream)",
+  "type": "object",
+  "required": ["start", "stop", "workingDirectory", "opened", "executed"],
+  "properties": {
+    "start": {"type": "string", "format": "date-time"},
+    "stop": {"type": "string", "format": "date-time"},
+    "workingDirectory": {"type": "string", "minLength": 1},
+    "opened": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "executed": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sbom-builder.invalid/schema/v1/link-map-report.schema.json",
+  "title": "GNU linker map analysis report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "directory", "status", "scopes", "ledger", "input_hashes_unchanged", "scope"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "directory": {"type": "string", "minLength": 1},
+    "status": {"enum": ["ok", "partial", "unsupported", "unavailable", "failed", "skipped"]},
+    "scope": {"type": "string"},
+    "input_hashes_unchanged": {"type": "boolean"},
+    "ledger": {"$ref": "result.schema.json"},
+    "scopes": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["label", "build_context_id", "status", "map_artifact_id", "counts", "binding"],
+        "properties": {
+          "label": {"type": "string"},
+          "build_context_id": {"type": "string", "minLength": 1},
+          "map_artifact_id": {"type": "string", "minLength": 1},
+          "status": {"enum": ["ok", "partial", "unsupported", "unavailable", "failed", "skipped"]},
+          "counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+          "binding": {"type": "object", "required": ["status"], "properties": {"status": {"enum": ["unverified", "verified-capture"]}}}
+        }
+      }
+    }
+  }
+}
