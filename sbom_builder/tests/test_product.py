@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from sbom_builder.artifacts.static import archive_inventory, binding, check_inputs, compare, sha
-from sbom_builder.exporting.composition import compose, partition, target_tree
+from sbom_builder.exporting.composition import bind_archive_matches, compose, partition, target_tree
 from sbom_builder.tests.link_fixture import LinkFixture, AVAILABLE
 from sbom_builder.tests.test_binary_formats import elf_fixture
 
@@ -61,6 +61,20 @@ class ProductTest(unittest.TestCase):
         (f.project/"copy.a").write_bytes(archive.read_bytes())
         captured["copy.a"] = captured["libdemo.a"]
         self.assertFalse(archive_inventory(f.project,files,captured)["matches"])
+
+    def test_archive_match_requires_same_target_binary_and_archive(self):
+        proof = dict(target="/bin/a", elf_sha256="elf", archive_sha256="archive",
+                     status="insufficient")
+        hit = dict(proof, id="match", status="object-bytes")
+        for field in ("target", "elf_sha256", "archive_sha256"):
+            bind_archive_matches([proof], [dict(hit, **{field: "other"})])
+            self.assertEqual(proof["status"], "insufficient")
+        retained = dict(proof, status="map-and-bytes")
+        bind_archive_matches([proof, retained], [hit])
+        self.assertEqual(proof["archive_match_id"], "match")
+        self.assertEqual(proof["status"], "object-bytes")
+        self.assertEqual(proof["prefix_status"], "insufficient")
+        self.assertEqual(retained["status"], "map-and-bytes")
 
     def test_libtool_paths(self):
         from sbom_builder.artifacts.relationships import libtool_paths
@@ -137,3 +151,27 @@ LD_LIBRARY_PATH="/original/.libs:$LD_LIBRARY_PATH"
         (self.base/"index").write_bytes(b"edited")
         with self.assertRaises(ValueError):
             target_tree(self.base,spec,modules)
+
+
+@unittest.skipUnless(AVAILABLE, "GNU toolchain")
+class EmbeddedArchiveTest(unittest.TestCase):
+    def test_only_linked_functions_supply_the_version(self):
+        from sbom_builder.artifacts.embedded import inspect
+        from sbom_builder.binary.formats import parse_elf
+        with TemporaryDirectory() as tmp:
+            f = LinkFixture(tmp)
+            obj = f.compile("api.c", """
+                const char *MMDB_lib_version(void) { return "9.8.7"; }
+                void MMDB_open(void) {}
+                void MMDB_close(void) {}
+            """)
+            f.archive("libmaxminddb.a", [obj])
+            for enabled in (False, True):
+                main = "extern void MMDB_open(void); int main(void) { %s return 0; }"
+                f.compile("main.c", main % ("MMDB_open();" if enabled else ""))
+                data = f.link(str(enabled), ["../main.o", "../libmaxminddb.a"])["binary"].read_bytes()
+                elf = parse_elf(data)
+                hits, _ = inspect(data, elf, "/bin/test")
+                self.assertEqual([h["name"] for h in hits], ["libmaxminddb"] if enabled else [])
+                if enabled and elf["machine"] == 62:
+                    self.assertEqual(hits[0]["version"], "9.8.7")

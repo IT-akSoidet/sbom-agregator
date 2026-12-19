@@ -37,7 +37,7 @@ class ExportWorkflowTests(unittest.TestCase):
                                           "purl": "pkg:github/example/root@v1"}},
                "components": [library("a", "pkg:pypi/same@1", "1"), library("a2", "pkg:pypi/same@1", "1"),
                               library("b", "pkg:pypi/same@2"), library("c", "pkg:pypi/same"),
-                              library("d", "pkg:deb/debian/same@1?arch=amd64"),
+                              library("d", "pkg:deb/debian/same@2.3-4?arch=amd64&epoch=1", "1:2.3-4"),
                               library("e", "pkg:pypi/contradiction@1", "2"),
                               library("f", "pkg:generic/file@1"),
                               {"type": "file", "name": "same", "purl": "pkg:pypi/same@1"}],
@@ -75,7 +75,9 @@ class ExportWorkflowTests(unittest.TestCase):
         bom = read_json(folder / "bom.json")
         self.assertNotIn("component", bom["metadata"])
         self.assertEqual(len(bom["components"]), 4)
-        self.assertCountEqual([c.get("version") for c in bom["components"]], ["1", "2", None, "1"])
+        self.assertCountEqual([c.get("version") for c in bom["components"]], ["1", "2", None, "1:2.3-4"])
+        deb, = [c for c in bom["components"] if c.get("version") == "1:2.3-4"]
+        self.assertEqual(deb["purl"], "pkg:deb/debian/same@1%3A2.3-4?arch=amd64")
         self.assertEqual(len({n["bom-ref"] for n in bom["components"]}), 4)
         self.assertEqual(bom["compositions"][0]["aggregate"], "incomplete")
         counts = read_json(folder / "summary.json")["counts"]

@@ -7,6 +7,7 @@ from collections import defaultdict
 
 # Each signature requires all functions. No imported, zero-size or data symbols.
 SIGNATURES = {
+    "libmaxminddb": ("MMDB_lib_version", "MMDB_open", "MMDB_close"),
     "sqlite": ("sqlite3_libversion", "sqlite3_open"),
     "librdkafka": ("rd_kafka_version", "rd_kafka_new"),
     "openssl": ("OpenSSL_version", "OpenSSL_version_num"),
@@ -84,7 +85,7 @@ def _version(data, function, location, sections):
             return ".".join(map(str, number.to_bytes(4, "big")[:3]))
         if function in ("ZSTD_versionNumber", "XXH_versionNumber") and 0 < number < 1000000:
             return f"{number//10000}.{number//100%100}.{number%100}"
-    if function not in ("sqlite3_libversion", "zlibVersion", "OpenSSL_version", "flb_version", "ly_version_proj_str", "ly_version_so_str"):
+    if function not in ("MMDB_lib_version", "sqlite3_libversion", "zlibVersion", "OpenSSL_version", "flb_version", "ly_version_proj_str", "ly_version_so_str"):
         return None
     # Follow RIP-relative LEA instructions from the version function only.
     values, banners = set(), set()

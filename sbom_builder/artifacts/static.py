@@ -104,7 +104,8 @@ def compare(binary, archive, prefixes, objects, retained=None):
 
 # Recognition rules, not a component list. A rule is active only if the corresponding
 # archive was on the recorded linker command and its ELF has defined functions.
-RULES = {"libsqlite3.a":("sqlite",["sqlite3_"]), "librdkafka.a":("librdkafka",["rd_kafka_"]),
+RULES = {"libmaxminddb.a":("libmaxminddb",["MMDB_"]),
+         "libsqlite3.a":("sqlite",["sqlite3_"]), "librdkafka.a":("librdkafka",["rd_kafka_"]),
          "libssl.a":("openssl",["SSL_","TLS_"]),"libcrypto.a":("openssl",["EVP_","OPENSSL_","OpenSSL_"]),
          "libz.a":("zlib",["inflate","deflate","zlib","gz"]), "libcares.a":("c-ares",["ares_"]),
          "libonigmo-static.a":("onigmo",["onig_"]), "libxxhash.a":("xxhash",["XXH"]),

@@ -62,6 +62,19 @@ def included(path, rules):
     return any(path.startswith(r) if r.endswith("/") else path == r for r in rules)
 
 
+def bind_archive_matches(proofs, matches):
+    """Connect unique full-function matches even when local symbols lack API prefixes."""
+    by_input = {(m["target"], m["elf_sha256"], m["archive_sha256"]): m for m in matches}
+    for proof in proofs:
+        key = (proof["target"], proof["elf_sha256"], proof.get("archive_sha256"))
+        match = by_input.get(key)
+        if match and proof["status"] in {"insufficient", "object-bytes"}:
+            # This establishes common bytes, not retention by a particular link command.
+            proof["archive_match_id"] = match["id"]
+            proof["prefix_status"] = proof["status"]
+            proof["status"] = "object-bytes"
+
+
 def source_module(base, name, spec, replay):
     run = (base/spec["export"]).resolve(strict=True)
     require(sha256_file(run/"export-report.json")==spec["report_sha256"],"Export report pin mismatch")
@@ -118,6 +131,7 @@ def source_module(base, name, spec, replay):
     for hit in archives["matches"]:
         hit["id"] = digest(hit)
         files[hit["target"]].setdefault("byte_matches",[]).append(hit["id"])
+    bind_archive_matches(proofs, archives["matches"])
     for proof in proofs:
         for signal in files[proof["target"]].get("embedded",[]):
             if signal["name"]==proof["library"]:

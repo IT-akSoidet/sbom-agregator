@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from ..ledger import canonical_bytes
 from ..model import to_json_value
 from . import LEGACY_POLICY, POLICY_VERSION, SUPPORTED_POLICIES
-from .coordinates import SENTINELS, parse_cpe, parse_purl, version_kind
+from .coordinates import SENTINELS, deb_version, normalize_deb, parse_cpe, parse_purl, version_kind
 from .model import Decision, Occurrence, ResolvedComponent, Usage, identifier
 
 
@@ -50,9 +50,17 @@ def _identity(o, policy):
                 low_confidence |= any(isinstance(i, dict) and i.get("field") in {"purl", "cpe"} and i.get("confidence") == 0 for i in entries)
             elif entries is not None:
                 errors.append({"field": "evidence.identity", "error": "Expected an identity array"})
+    invalid_epoch = False
     for c in _claims(o, "cdx:purl") + _claims(o, "identity:purl"):
         try:
-            purls.append(parse_purl(c.value))
+            parsed = parse_purl(c.value)
+            if policy == POLICY_VERSION and parsed.type == "deb":
+                try:
+                    parsed = normalize_deb(parsed)
+                except ValueError:
+                    invalid_epoch = True
+                    raise
+            purls.append(parsed)
         except (ValueError, TypeError, UnicodeError) as error:
             errors.append({"field": "purl", "value": to_json_value(c.value), "error": str(error)})
     for c in _claims(o, "cdx:cpe") + _claims(o, "identity:cpe"):
@@ -102,6 +110,13 @@ def _identity(o, policy):
         for claim in versions:
             if claim["value"].strip().casefold() in SENTINELS:
                 claim["kind"] = "unknown"
+    if policy == POLICY_VERSION and ecosystem == "deb":
+        for claim in versions:
+            if claim["kind"] == "distro-binary":
+                try:
+                    claim["value"] = deb_version(claim["value"])
+                except ValueError:
+                    invalid_epoch = True
     # CPE describes a product version, which need not be the distro revision
     # or the literal git tag in a PURL. Keep it as a different assertion kind.
     non_release = NON_RELEASE_KINDS | ({"cpe-product"} if purl or package_identity else set())
@@ -109,7 +124,7 @@ def _identity(o, policy):
     for v in versions:
         if v["kind"] not in non_release:
             kinds[v["kind"]].add(v["value"])
-    conflict = any(len(values) > 1 for values in kinds.values())
+    conflict = invalid_epoch or any(len(values) > 1 for values in kinds.values())
     # In a PURL occurrence component.version claims the same release. A differently
     # classified literal remains an ambiguity rather than being silently chosen.
     if purl and purl.version:

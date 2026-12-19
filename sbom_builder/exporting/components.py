@@ -1,6 +1,6 @@
 """Map only the local claims of a release. Never borrow attributes across contexts."""
 import re
-from ..resolver.coordinates import SENTINELS, parse_purl, parse_cpe
+from ..resolver.coordinates import SENTINELS, normalize_deb, parse_purl, parse_cpe
 from ..resolver.engine import NON_RELEASE_KINDS
 from .reader import digest
 
@@ -45,6 +45,9 @@ def local_fields(o, release):
     if coord["kind"] == "purl":
         try:
             p = checked_purl(claims.get("cdx:purl", claims.get("identity:purl")))
+            # Legacy resolver snapshots retain the original coordinate.
+            if p.canonical != coord["canonical"]:
+                p = normalize_deb(p)
         except (ValueError, UnicodeError):
             raise ValueError("invalid-purl") from None
         if p.canonical != coord["canonical"]:

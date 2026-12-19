@@ -305,5 +305,27 @@ class ResolutionTests(unittest.TestCase):
         self.assertNotIn("static-contribution", {u.category for u in resolve([obj], changed)["usages"]})
 
 
+class DebianEpochTests(unittest.TestCase):
+    def test_epoch_qualifier_and_full_version_merge_only_with_matching_arch(self):
+        a = occurrence("a", "pkg:deb/debian/demo@2.3-4?arch=amd64&epoch=1", "1:2.3-4")
+        b = occurrence("b", "pkg:deb/debian/demo@1%3A2.3-4?arch=amd64")
+        c = occurrence("c", "pkg:deb/debian/demo@2.3-4?arch=arm64&epoch=1")
+        result = resolve([a, b, c])
+        self.assertEqual([v.version for v in result["components"]], ["1:2.3-4"] * 2)
+        self.assertEqual(len(result["conflicts"]), 0)
+        self.assertEqual(len(resolve([a], policy="component-resolution-2")["conflicts"]), 1)
+
+    def test_epoch_zero_and_real_disagreements(self):
+        path = "pkg:deb/debian/demo@"
+        rows = [occurrence("a", path+"0:2.3-4", "2.3-4"),
+                occurrence("b", path+"2.3-4?epoch=0", "0:2.3-4")]
+        self.assertEqual(len(resolve(rows)["components"]), 1)
+        for version in ("2:2.3-4", "1:2.3-5", "2.3-4"):
+            row = occurrence("c", path+"2.3-4?epoch=1", version)
+            self.assertEqual(resolve([row])["components"][0].version_status, "conflicting")
+        for value in ("1:2.3-4?epoch=2", "2.3-4?epoch=bad", "unknown?epoch=1"):
+            self.assertIsNone(resolve([occurrence("d", path+value)])["components"][0].version)
+
+
 if __name__ == "__main__":
     unittest.main()

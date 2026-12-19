@@ -6,7 +6,7 @@ This is deliberately not a replacement for packageurl/CPE specification suites.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import quote, unquote
 
 
@@ -131,3 +131,32 @@ def version_kind(text: str, purl_type: str | None = None, properties=(), *, lega
     if purl_type in {"github", "gitlab"}:
         return "git-reference"
     return "upstream-declared" if purl_type and purl_type != "generic" else "tool-reported"
+
+
+def deb_version(value: str, qualifier: str | None = None) -> str:
+    """Compare explicit Debian epochs numerically without losing the revision."""
+    epoch, sep, body = value.partition(":")
+    if not sep:
+        epoch, body = qualifier or "0", value
+    if not re.fullmatch(r"[0-9]+", epoch) or not body:
+        raise ValueError("Invalid Debian epoch or version")
+    epoch = epoch.lstrip("0") or "0"
+    if qualifier is not None and (not re.fullmatch(r"[0-9]+", qualifier)
+                                  or (qualifier.lstrip("0") or "0") != epoch):
+        raise ValueError("Invalid or contradictory Debian epoch qualifier")
+    if body.strip().casefold() in SENTINELS:
+        raise ValueError("Missing Debian release")
+    return body if epoch == "0" and ":" not in body else epoch + ":" + body
+
+
+def normalize_deb(purl: Purl) -> Purl:
+    """Use one full version in the coordinate. Preserve the source in raw."""
+    if purl.type != "deb":
+        return purl
+    qualifier = dict(purl.qualifiers).get("epoch")
+    if not purl.version or version_kind(purl.version, "deb") != "distro-binary":
+        if qualifier is not None:
+            raise ValueError("Debian epoch without concrete version")
+        return purl
+    return replace(purl, version=deb_version(purl.version, qualifier),
+                   qualifiers=tuple(q for q in purl.qualifiers if q[0] != "epoch"))
