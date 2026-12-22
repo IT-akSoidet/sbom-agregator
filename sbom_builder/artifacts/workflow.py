@@ -86,10 +86,23 @@ def project(manifest):
                                              functions=",".join(sorted(signal["functions"])),
                                              identification=signal.get("identification","defined-functions"),
                                              version_status="observed-in-code" if version else "unknown")}
+            if signal.get("source_facts"):
+                item["properties"].extend(properties(
+                    source_evidence_sha256=digest(signal["source_facts"]),
+                    source_revision=signal.get("revision"),
+                    revision_basis=signal.get("basis"),
+                    fork_base=signal.get("fork_base"),
+                    multiple_sources=signal.get("multiple_sources"),
+                ))
+            if signal.get("version_evidence"):
+                item["properties"].extend(properties(version_source="recorded-build-metadata",version_evidence_sha256=digest(signal["version_evidence"])))
+                for prop in item["properties"]:
+                    if prop["name"]=="sbom_builder:version_status":
+                        prop["value"]="observed-in-build"
             for rid in signal.get("inventory_candidates", []):
                 item["properties"].extend(properties(name_version_candidate=rid))
             if version:
-                item.update(version=version, purl=f"pkg:generic/{quote(name, safe='')}@{version}")
+                item.update(version=version, purl=f"pkg:generic/{quote(name, safe='')}@{quote(version, safe='')}")
             if target in nodes and nodes[target] != item:
                 raise ValueError("Inconsistent evidence on identical executable bytes")
             nodes[target] = item

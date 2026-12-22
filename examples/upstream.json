@@ -1,0 +1,23 @@
+{
+  "version": "1",
+  "format": 1,
+  "rules": [
+    {
+      "id": "leaf-v1",
+      "name": "leaf",
+      "version": "1.0",
+      "architecture": "amd64",
+      "repository": "example/leaf",
+      "header": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "sources": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "basis": "Synthetic fixture only",
+      "release": "https://github.com/example/leaf/releases/tag/v1.0",
+      "purl": "pkg:github/example/leaf@v1.0",
+      "entry": "cpe:2.3:a:example:leaf:1.0:*:*:*:*:*:*:*",
+      "cpe": "cpe:2.3:a:example:leaf:1.0:*:*:*:*:*:*:*",
+      "dictionary": "https://nvd.nist.gov/products/cpe/detail/example"
+    }
+  ]
+}

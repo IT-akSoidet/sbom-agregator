@@ -7,6 +7,22 @@ from collections import defaultdict
 
 # Each signature requires all functions. No imported, zero-size or data symbols.
 SIGNATURES = {
+    "protobuf-c": ("protobuf_c_version","protobuf_c_message_check"),
+    "cfl": ("cfl_array_create","cfl_array_destroy"),
+    "cmetrics": ("cmt_create","cmt_destroy"),
+    "ctraces": ("ctr_create","ctr_destroy"),
+    "cprofiles": ("cprof_create","cprof_destroy"),
+    "chunkio": ("cio_create","cio_destroy","cio_chunk_close"),
+    "monkey": ("mk_buffer_cat","mk_cache_worker_init","mk_channel_clean"),
+    "libco": ("co_active","co_create","co_delete","co_switch"),
+    "luajit": ("luaJIT_setmode","luaL_newstate","lua_close"),
+    "mpack": ("mpack_reader_init","mpack_writer_init"),
+    "snappy-c": ("snappy_compress","snappy_uncompress"),
+    "jsmn": ("jsmn_parse","jsmn_init"),
+    "lwrb": ("lwrb_init","lwrb_read"),
+    "miniz": ("tdefl_init","tinfl_decompress"),
+    "simdutf": ("_ZN7simdutf13validate_utf8EPKcm","_ZN7simdutf25validate_utf8_with_errorsEPKcm"),
+    "libbacktrace": ("backtrace_create_state","backtrace_full"),
     "libmaxminddb": ("MMDB_lib_version", "MMDB_open", "MMDB_close"),
     "sqlite": ("sqlite3_libversion", "sqlite3_open"),
     "librdkafka": ("rd_kafka_version", "rd_kafka_new"),
@@ -22,7 +38,7 @@ SIGNATURES = {
     "nghttp2": ("nghttp2_session_del", "nghttp2_session_client_new"),
 }
 WANTED = {fn.encode() for signature in SIGNATURES.values() for fn in signature} | {
-    b"SSL_new", b"SSL_CTX_new", b"flb_version", b"ly_version_proj_str", b"ly_version_so_str", b"rte_version_year", b"rte_version_month",
+    b"sqlite3_libversion_number", b"SSL_new", b"SSL_CTX_new", b"flb_version", b"ly_version_proj_str", b"ly_version_so_str", b"rte_version_year", b"rte_version_month",
     b"rte_version_minor", b"rte_version_suffix", b"rte_version_prefix"}
 
 
@@ -81,11 +97,13 @@ def _version(data, function, location, sections):
     m = re.fullmatch(rb"(?:\xf3\x0f\x1e\xfa)?(?:\x55\x48\x89\xe5)?\xb8(.{4})\x5d?\xc3", code, re.S)
     if m:
         number = int.from_bytes(m[1], "little")
+        if function == "sqlite3_libversion_number" and 3000000 <= number < 4000000:
+            return f"{number//1000000}.{number//1000%1000}.{number%1000}"
         if function == "rd_kafka_version" and number & 255 == 255:
             return ".".join(map(str, number.to_bytes(4, "big")[:3]))
         if function in ("ZSTD_versionNumber", "XXH_versionNumber") and 0 < number < 1000000:
             return f"{number//10000}.{number//100%100}.{number%100}"
-    if function not in ("MMDB_lib_version", "sqlite3_libversion", "zlibVersion", "OpenSSL_version", "flb_version", "ly_version_proj_str", "ly_version_so_str"):
+    if function not in ("protobuf_c_version","MMDB_lib_version", "sqlite3_libversion", "zlibVersion", "OpenSSL_version", "flb_version", "ly_version_proj_str", "ly_version_so_str"):
         return None
     # Follow RIP-relative LEA instructions from the version function only.
     values, banners = set(), set()
@@ -151,7 +169,7 @@ def _banner(data, sections, pattern):
         return {"version": version, "offset": offset, "method": "embedded-version-banner"}
 
 
-def inspect(data, elf, path):
+def inspect(data, elf, path, *, shared=False):
     executable = elf["kind"] in ("elf-executable", "elf-pie")
     if not executable and elf["kind"] != "elf-shared-object":
         return [], None
@@ -175,7 +193,7 @@ def inspect(data, elf, path):
     dpdk = _dpdk(data, found, sections) if x64 else None
     if dpdk and (elf["soname"] or "").startswith("librte_eal.so."):
         own = {"version": dpdk, "method": "rte_version", "offset": next(iter(found["rte_version_year"]))[1]}
-    if not executable:
+    if not executable and not shared:
         return [], own
     result = []
     for name, signature in SIGNATURES.items():
@@ -187,9 +205,18 @@ def inspect(data, elf, path):
         version = None
         if len(locations) == 1 and x64:
             version = _version(data, signature[0], next(iter(locations)), sections)
+        if name == "sqlite" and not version and x64 and len(found["sqlite3_libversion_number"]) == 1:
+            signature += ("sqlite3_libversion_number",)
+            version = _version(data, signature[-1], next(iter(found[signature[-1]])), sections)
+        if name == "luajit":
+            banner=_banner(data,sections,re.compile(rb"LuaJIT (\d+\.\d+\.\d+)\0"))
+            if banner:
+                version=banner["version"]
         if name == "dpdk" and dpdk:
             version = dpdk
             signature += tuple("rte_version_"+part for part in ("year","month","minor","suffix","prefix"))
+        if not executable and re.fullmatch(r"lib"+re.escape(name.removeprefix("lib"))+r"\.so(?:\..*)?",path.rsplit("/",1)[-1]):
+            continue
         result.append({"name": name, "version": version,
                        "functions": {fn: sorted(row[1] for row in found[fn]) for fn in signature}})
     return result, own

@@ -1,0 +1,29 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object","additionalProperties":false,"required":["format","version","rules"],
+  "properties":{
+    "format":{"const":1},"version":{"$ref":"#/$defs/token"},
+    "rules":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/rule"}}
+  },
+  "$defs":{
+    "token":{"type":"string","pattern":"^[a-zA-Z0-9][a-zA-Z0-9._+-]*$"},
+    "hash":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "rule":{
+      "type":"object","additionalProperties":false,
+      "required":["id","name","version","architecture","repository","basis","header","sources"],
+      "anyOf":[{"required":["purl","release"]},{"required":["cpe","dictionary","entry"]}],
+      "dependentRequired":{"purl":["release"],"release":["purl"],"cpe":["dictionary","entry"],"dictionary":["cpe"],"entry":["cpe"]},
+      "properties":{
+        "id":{"$ref":"#/$defs/token"},"name":{"$ref":"#/$defs/token"},"version":{"$ref":"#/$defs/token"},
+        "architecture":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]*$"},
+        "repository":{"type":"string","pattern":"^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9][a-z0-9._-]*$"},
+        "basis":{"type":"string","pattern":"\\S"},"alias_basis":{"type":"string","pattern":"\\S"},
+        "header":{"$ref":"#/$defs/hash"},
+        "sources":{"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/hash"}},
+        "purl":{"type":"string"},"release":{"type":"string"},
+        "cpe":{"type":"string"},"entry":{"type":"string"},
+        "dictionary":{"type":"string","pattern":"^https://nvd\\.nist\\.gov/products/cpe/(detail|search)/[^\\s]+$"}
+      }
+    }
+  }
+}

@@ -19,6 +19,8 @@ def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("--version", action="version", version=__version__)
     commands = result.add_subparsers(dest="action", required=True)
+    from .project_scan import arguments
+    arguments(commands)
     init = commands.add_parser("init", help="Create a new run without invoking analyzers")
     init.add_argument("--project", type=Path, required=True)
     init.add_argument("--output", type=Path, required=True, help="Parent directory; each run gets a new child")
@@ -108,7 +110,13 @@ def parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
     try:
-        if args.action == "aggregate-product":
+        if args.action == "scan-project":
+            from .project_scan import scan_project
+            output = scan_project(args)
+        elif args.action == "capture-build":
+            from .link.driver import capture
+            output = capture(args.project, args.trace, args.command[1:] if args.command[:1]==["--"] else args.command)
+        elif args.action == "aggregate-product":
             from .exporting.composition import export_product
             output = export_product(args.profile, args.output, args.verify)
         elif args.action == "artifact-sbom":

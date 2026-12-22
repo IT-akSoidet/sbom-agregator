@@ -83,7 +83,7 @@ def dereference(path, rows):
     return final if final in rows or final == "/" else None
 
 
-def _regular(fd, name, row, db, *, package_checks):
+def _regular(fd, name, row, db, *, package_checks, shared=False):
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     with os.fdopen(os.open(name, flags, dir_fd=fd), "rb") as file:
         before = os.fstat(file.fileno())
@@ -102,7 +102,7 @@ def _regular(fd, name, row, db, *, package_checks):
                     elf = parse_elf(data)
                     row["elf"] = {k: elf[k] for k in ("kind","architecture","machine","class","byte_order",
                                                        "soname","needed","runpath","rpath","interpreter","gnu_build_ids")}
-                    row["embedded"], own = inspect(data, elf, row["path"])
+                    row["embedded"], own = inspect(data, elf, row["path"], shared=shared)
                     if own:
                         row["self_version"] = own
                 except (ValueError, struct.error) as error:
@@ -119,7 +119,7 @@ def _regular(fd, name, row, db, *, package_checks):
                 data.close()
 
 
-def scan(root: Path, selected=None):
+def scan(root: Path, selected=None, *, shared=False):
     rows, db = {}, {}
     def fail(error):
         raise error
@@ -134,7 +134,7 @@ def scan(root: Path, selected=None):
                 row.update(kind="symlink", target=os.readlink(name, dir_fd=fd))
             elif stat.S_ISREG(info.st_mode):
                 row["kind"] = "file"
-                _regular(fd, name, row, db, package_checks=selected is None)
+                _regular(fd, name, row, db, package_checks=selected is None, shared=shared)
             elif stat.S_ISDIR(info.st_mode):
                 row["kind"] = "directory"
             else:
